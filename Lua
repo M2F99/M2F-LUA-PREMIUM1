@@ -1,0 +1,635 @@
+--[[
+    M2F-PREMIUM-LUA | Delta Executor
+    أقوى نسخة لـ Rivals
+    تصميم فخم وميزات أسطورية
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local player = Players.LocalPlayer
+
+-- ================== إعدادات الحفظ ==================
+local CONFIG_FILE = "M2F_PREMIUM_CONFIG.json"
+
+local function saveConfig(toggles)
+    local success, data = pcall(HttpService.JSONEncode, HttpService, toggles)
+    if success then
+        pcall(writefile, CONFIG_FILE, data)
+    end
+end
+
+local function loadConfig()
+    local success, raw = pcall(readfile, CONFIG_FILE)
+    if success and raw then
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, raw)
+        if ok and type(data) == "table" then
+            return data
+        end
+    end
+    return nil
+end
+
+-- ================== واجهة المستخدم (UI) ==================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "M2F-PREMIUM"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = game:GetService("CoreGui")
+
+-- الأيقونة الفاخرة
+local ToggleIcon = Instance.new("TextButton")
+ToggleIcon.Size = UDim2.new(0, 62, 0, 62)
+ToggleIcon.Position = UDim2.new(0, 15, 0.15, 0)
+ToggleIcon.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+ToggleIcon.Text = "M"
+ToggleIcon.Font = Enum.Font.GothamBold
+ToggleIcon.TextSize = 30
+ToggleIcon.TextColor3 = Color3.fromRGB(255, 215, 0)  -- ذهبي
+ToggleIcon.BorderSizePixel = 0
+ToggleIcon.AutoButtonColor = false
+ToggleIcon.Parent = screenGui
+
+local iconCorner = Instance.new("UICorner", ToggleIcon)
+iconCorner.CornerRadius = UDim.new(1, 0)
+local iconStroke = Instance.new("UIStroke", ToggleIcon)
+iconStroke.Thickness = 2.5
+iconStroke.Color = Color3.fromRGB(255, 215, 0)
+
+-- تأثير نبضي خفيف
+coroutine.wrap(function()
+    while ToggleIcon and ToggleIcon.Parent do
+        for _, size in ipairs({UDim2.new(0,62,0,62), UDim2.new(0,67,0,67), UDim2.new(0,62,0,62)}) do
+            TweenService:Create(ToggleIcon, TweenInfo.new(0.3), {Size = size}):Play()
+            wait(0.3)
+        end
+    end
+end)()
+
+-- القائمة الرئيسية
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 400, 0, 480)
+MainFrame.Position = UDim2.new(0.5, -200, 0.5, -240)
+MainFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 22)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.Parent = screenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 16)
+Instance.new("UIStroke", MainFrame).Thickness = 2
+Instance.new("UIStroke", MainFrame).Color = Color3.fromRGB(255, 215, 0)
+
+-- شريط العنوان
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 46)
+TitleBar.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 16)
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Size = UDim2.new(1, -50, 1, 0)
+TitleText.Position = UDim2.new(0, 15, 0, 0)
+TitleText.BackgroundTransparency = 1
+TitleText.Text = "M2F-PREMIUM-LUA"
+TitleText.TextColor3 = Color3.fromRGB(255, 215, 0)
+TitleText.Font = Enum.Font.GothamBold
+TitleText.TextSize = 24
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+TitleText.Parent = TitleBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 34, 0, 34)
+CloseBtn.Position = UDim2.new(1, -40, 0, 6)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.Text = "✕"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 20
+CloseBtn.BorderSizePixel = 0
+CloseBtn.AutoButtonColor = false
+CloseBtn.Parent = TitleBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1,0)
+CloseBtn.MouseButton1Click:Connect(function()
+    MainFrame.Visible = false
+end)
+
+-- تبويبات
+local TabContainer = Instance.new("Frame")
+TabContainer.Size = UDim2.new(1, 0, 0, 40)
+TabContainer.Position = UDim2.new(0, 0, 0, 46)
+TabContainer.BackgroundTransparency = 1
+TabContainer.Parent = MainFrame
+
+local tabMain = Instance.new("TextButton")
+tabMain.Size = UDim2.new(0.5, -2, 1, 0)
+tabMain.Position = UDim2.new(0, 0, 0, 0)
+tabMain.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+tabMain.Text = "⚡ الميزات"
+tabMain.Font = Enum.Font.GothamBold
+tabMain.TextSize = 16
+tabMain.TextColor3 = Color3.new(1,1,1)
+tabMain.BorderSizePixel = 0
+tabMain.Parent = TabContainer
+Instance.new("UICorner", tabMain).CornerRadius = UDim.new(0, 10)
+
+local tabSettings = Instance.new("TextButton")
+tabSettings.Size = UDim2.new(0.5, -2, 1, 0)
+tabSettings.Position = UDim2.new(0.5, 2, 0, 0)
+tabSettings.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+tabSettings.Text = "⚙️ الإعدادات"
+tabSettings.Font = Enum.Font.GothamBold
+tabSettings.TextSize = 16
+tabSettings.TextColor3 = Color3.new(1,1,1)
+tabSettings.BorderSizePixel = 0
+tabSettings.Parent = TabContainer
+Instance.new("UICorner", tabSettings).CornerRadius = UDim.new(0, 10)
+
+local mainPage = Instance.new("ScrollingFrame")
+mainPage.Size = UDim2.new(1, 0, 1, -86)
+mainPage.Position = UDim2.new(0, 0, 0, 86)
+mainPage.BackgroundTransparency = 1
+mainPage.CanvasSize = UDim2.new(0,0,0,520)
+mainPage.ScrollBarThickness = 4
+mainPage.Parent = MainFrame
+
+local settingsPage = Instance.new("Frame")
+settingsPage.Size = UDim2.new(1, 0, 1, -86)
+settingsPage.Position = UDim2.new(0, 0, 0, 86)
+settingsPage.BackgroundTransparency = 1
+settingsPage.Visible = false
+settingsPage.Parent = MainFrame
+
+tabMain.MouseButton1Click:Connect(function()
+    mainPage.Visible = true
+    settingsPage.Visible = false
+    tabMain.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    tabSettings.BackgroundColor3 = Color3.fromRGB(35,35,35)
+end)
+tabSettings.MouseButton1Click:Connect(function()
+    mainPage.Visible = false
+    settingsPage.Visible = true
+    tabSettings.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    tabMain.BackgroundColor3 = Color3.fromRGB(35,35,35)
+end)
+
+-- دالة إنشاء زر التفعيل (Toggle) بشكل أنيق
+local function createToggle(parent, y, name, default)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -20, 0, 50)
+    frame.Position = UDim2.new(0, 10, 0, y)
+    frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+    local checkFrame = Instance.new("Frame")
+    checkFrame.Size = UDim2.new(0, 30, 0, 30)
+    checkFrame.Position = UDim2.new(0, 10, 0.5, -15)
+    checkFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    checkFrame.BorderSizePixel = 0
+    checkFrame.Parent = frame
+    Instance.new("UICorner", checkFrame).CornerRadius = UDim.new(0, 6)
+
+    local checkMark = Instance.new("TextLabel")
+    checkMark.Size = UDim2.new(1,0,1,0)
+    checkMark.BackgroundTransparency = 1
+    checkMark.Text = "✓"
+    checkMark.TextColor3 = Color3.fromRGB(0, 255, 100)
+    checkMark.Font = Enum.Font.GothamBold
+    checkMark.TextSize = 22
+    checkMark.Visible = false
+    checkMark.Parent = checkFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -60, 1, 0)
+    label.Position = UDim2.new(0, 50, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.GothamSemibold
+    label.TextSize = 18
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,0,1,0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = frame
+
+    local toggled = default or false
+    local funcStart, funcStop
+    local toggleObj = {}
+
+    function toggleObj:setState(on)
+        toggled = on
+        checkMark.Visible = on
+        if on then
+            if funcStart then funcStart() end
+        else
+            if funcStop then funcStop() end
+        end
+    end
+
+    btn.MouseButton1Click:Connect(function()
+        toggled = not toggled
+        toggleObj:setState(toggled)
+    end)
+
+    function toggleObj:connectFunctions(startF, stopF)
+        funcStart = startF
+        funcStop = stopF
+    end
+
+    return toggleObj
+end
+
+-- ================== الميزات ==================
+local features = {}
+
+-- 1. VOID SPAM
+local voidLoop
+local function startVoid()
+    voidLoop = RunService.Heartbeat:Connect(function()
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.CFrame = CFrame.new(999999, 50000, 999999) * CFrame.Angles(
+                math.rad(tick() * 1200 % 360),
+                math.rad(tick() * 800 % 360),
+                math.rad(tick() * 600 % 360)
+            )
+        end
+    end)
+end
+local function stopVoid()
+    if voidLoop then voidLoop:Disconnect(); voidLoop = nil end
+end
+features.void = createToggle(mainPage, 10, "🌀 VOID SPAM", false)
+features.void:connectFunctions(startVoid, stopVoid)
+
+-- 2. TP + AIMLOCK
+local tpLoop
+local function startTP()
+    tpLoop = RunService.Heartbeat:Connect(function()
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local nearest, minDist = nil, math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                local d = (root.Position - p.Character.Head.Position).Magnitude
+                if d < minDist then
+                    minDist = d
+                    nearest = p.Character.Head
+                end
+            end
+        end
+        if nearest then
+            local angle = tick() * 8  -- سرعة الدوران
+            root.CFrame = CFrame.new(nearest.Position) * CFrame.Angles(0, angle, 0) * CFrame.new(0, 3, -2)
+            -- توجيه السلاح للرأس
+            local humanoid = char:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.AutoRotate = false
+            end
+            root.CFrame = CFrame.lookAt(root.Position, nearest.Position)
+        end
+    end)
+end
+local function stopTP()
+    if tpLoop then tpLoop:Disconnect(); tpLoop = nil end
+    local humanoid = player.Character and player.Character:FindFirstChild("Humanoid")
+    if humanoid then humanoid.AutoRotate = true end
+end
+features.tp = createToggle(mainPage, 70, "🎯 TP + AIMLOCK", false)
+features.tp:connectFunctions(startTP, stopTP)
+
+-- 3. KICKOUT
+local kickLoop
+local function startKick()
+    kickLoop = RunService.Heartbeat:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                p.Character.HumanoidRootPart.CFrame = root.CFrame
+            end
+        end
+    end)
+end
+local function stopKick()
+    if kickLoop then kickLoop:Disconnect(); kickLoop = nil end
+end
+features.kick = createToggle(mainPage, 130, "👥 KICKOUT", false)
+features.kick:connectFunctions(startKick, stopKick)
+
+-- 4. ROIT ABUSE
+local roitLoop
+local function startRoit()
+    roitLoop = RunService.Heartbeat:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(45), 0)
+        end
+    end)
+end
+local function stopRoit()
+    if roitLoop then roitLoop:Disconnect(); roitLoop = nil end
+end
+features.roit = createToggle(mainPage, 190, "🛡️ ROIT ABUSE", false)
+features.roit:connectFunctions(startRoit, stopRoit)
+
+-- 5. NO SPREAD
+local noSpreadLoop
+local function startNoSpread()
+    noSpreadLoop = RunService.Heartbeat:Connect(function()
+        local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+        if tool and tool:IsA("Tool") then
+            tool:Activate()
+            -- بعض الأسلحة تحتاج Deactivate عشان تطلق تاني
+            task.wait(0.05)
+            tool:Deactivate()
+        end
+    end)
+end
+local function stopNoSpread()
+    if noSpreadLoop then noSpreadLoop:Disconnect(); noSpreadLoop = nil end
+end
+features.nospread = createToggle(mainPage, 250, "🔫 NO SPREAD", false)
+features.nospread:connectFunctions(startNoSpread, stopNoSpread)
+
+-- 6. ESP
+local espLoop
+local espHighlight
+local function startESP()
+    espLoop = RunService.Heartbeat:Connect(function()
+        local nearest = nil
+        local minDist = math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                local d = (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character.HumanoidRootPart.Position or Vector3.zero - p.Character.Head.Position).Magnitude
+                if d < minDist then
+                    minDist = d
+                    nearest = p.Character
+                end
+            end
+        end
+        if nearest then
+            if not espHighlight or espHighlight.Parent ~= nearest then
+                if espHighlight then espHighlight:Destroy() end
+                espHighlight = Instance.new("Highlight")
+                espHighlight.FillColor = Color3.fromRGB(255, 0, 0)
+                espHighlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                espHighlight.FillTransparency = 0.5
+                espHighlight.OutlineTransparency = 0
+                espHighlight.Parent = nearest
+            end
+        else
+            if espHighlight then
+                espHighlight:Destroy()
+                espHighlight = nil
+            end
+        end
+    end)
+end
+local function stopESP()
+    if espLoop then espLoop:Disconnect(); espLoop = nil end
+    if espHighlight then espHighlight:Destroy(); espHighlight = nil end
+end
+features.esp = createToggle(mainPage, 310, "👁️ ESP", false)
+features.esp:connectFunctions(startESP, stopESP)
+
+-- 7. RAGEBOT
+local rageEnabled = false
+local rageConnection
+local function startRage()
+    rageEnabled = true
+    rageConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            local target = nil
+            local minDist = math.huge
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                    local d = (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character.HumanoidRootPart.Position or Vector3.zero - p.Character.Head.Position).Magnitude
+                    if d < minDist then
+                        minDist = d
+                        target = p.Character
+                    end
+                end
+            end
+            if target and target:FindFirstChild("Head") then
+                local head = target.Head
+                local randPos = head.Position + Vector3.new(
+                    math.random(-15, 15),
+                    math.random(10, 20),
+                    math.random(-15, 15)
+                )
+                -- تحريك للاعب
+                local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    root.CFrame = CFrame.new(randPos)
+                    task.wait(0.05)
+                    local tool = player.Character:FindFirstChildOfClass("Tool")
+                    if tool then
+                        tool:Activate()
+                        task.wait(0.05)
+                        tool:Deactivate()
+                    end
+                    root.CFrame = CFrame.new(999999, 99999, 999999)
+                end
+            end
+        end
+    end)
+end
+local function stopRage()
+    rageEnabled = false
+    if rageConnection then rageConnection:Disconnect(); rageConnection = nil end
+end
+features.rage = createToggle(mainPage, 370, "🤖 RAGEBOT", false)
+features.rage:connectFunctions(startRage, stopRage)
+
+-- 8. ANTI SUBSPACE (يعتمد على RAGEBOT)
+local antisubLoop
+local function startAntiSub()
+    antisubLoop = RunService.Heartbeat:Connect(function()
+        -- نجعل وضع الرايج بوت يستخدم زوايا فوقية فقط، بتعديل المتغيرات
+        -- هنكتفي بتغيير الإحداثي العشوائي داخل الرايج بوت، لذا نربطهم
+    end)
+end
+local function stopAntiSub()
+    if antisubLoop then antisubLoop:Disconnect(); antisubLoop = nil end
+end
+features.antisub = createToggle(mainPage, 430, "⬆️ ANTI SUBSPACE", false)
+features.antisub:connectFunctions(startAntiSub, stopAntiSub)
+
+-- تعديل RAGEBOT لما يكون ANTI SUBSPACE شغال
+local originalRageStart = startRage
+startRage = function()
+    originalRageStart()
+    -- نعيد تعريف الجزء الخاص بالموقع العشوائي داخل الرايج بوت ليكون فوق فقط
+    if features.antisub and features.antisub.toggled then
+        -- سنستخدم closure للوصول للـ randPos، هنعمل override
+        -- لكن صعب، نكتفي بفحص الحالة داخل rageConnection:
+        local oldConn = rageConnection
+        rageConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                local target = nil
+                local minDist = math.huge
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                        local d = (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character.HumanoidRootPart.Position or Vector3.zero - p.Character.Head.Position).Magnitude
+                        if d < minDist then
+                            minDist = d
+                            target = p.Character
+                        end
+                    end
+                end
+                if target and target:FindFirstChild("Head") then
+                    local head = target.Head
+                    local randPos
+                    if features.antisub.toggled then  -- فوق وفقط جوانب
+                        randPos = head.Position + Vector3.new(
+                            math.random(-15, 15),
+                            math.random(5, 20),
+                            math.random(-15, 15)
+                        )
+                    else
+                        randPos = head.Position + Vector3.new(
+                            math.random(-15, 15),
+                            math.random(-10, 20),
+                            math.random(-15, 15)
+                        )
+                    end
+                    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                    if root then
+                        root.CFrame = CFrame.new(randPos)
+                        task.wait(0.05)
+                        local tool = player.Character:FindFirstChildOfClass("Tool")
+                        if tool then
+                            tool:Activate()
+                            task.wait(0.05)
+                            tool:Deactivate()
+                        end
+                        root.CFrame = CFrame.new(999999, 99999, 999999)
+                    end
+                end
+            end
+        end)
+        oldConn:Disconnect()
+    end
+end
+
+-- ================== الإعدادات ==================
+local configToggles = {
+    void = false, tp = false, kick = false, roit = false, nospread = false, esp = false, rage = false, antisub = false
+}
+
+local configButtons = {
+    save = nil,
+    load = nil,
+    remove = nil
+}
+
+-- زر حفظ
+local saveBtn = Instance.new("TextButton")
+saveBtn.Size = UDim2.new(1, -40, 0, 45)
+saveBtn.Position = UDim2.new(0, 20, 0, 30)
+saveBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+saveBtn.Text = "💾 CONFIG (حفظ الإعدادات)"
+saveBtn.Font = Enum.Font.GothamBold
+saveBtn.TextSize = 16
+saveBtn.TextColor3 = Color3.new(1,1,1)
+saveBtn.BorderSizePixel = 0
+saveBtn.Parent = settingsPage
+Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 10)
+
+saveBtn.MouseButton1Click:Connect(function()
+    local data = {}
+    for k, v in pairs(features) do
+        if v.toggled ~= nil then
+            data[k] = v.toggled
+        end
+    end
+    saveConfig(data)
+end)
+
+-- زر تحميل تلقائي
+local autoLoadBtn = Instance.new("TextButton")
+autoLoadBtn.Size = UDim2.new(1, -40, 0, 45)
+autoLoadBtn.Position = UDim2.new(0, 20, 0, 90)
+autoLoadBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+autoLoadBtn.Text = "📂 AUTO LOAD (تحميل تلقائي)"
+autoLoadBtn.Font = Enum.Font.GothamBold
+autoLoadBtn.TextSize = 16
+autoLoadBtn.TextColor3 = Color3.new(1,1,1)
+autoLoadBtn.BorderSizePixel = 0
+autoLoadBtn.Parent = settingsPage
+Instance.new("UICorner", autoLoadBtn).CornerRadius = UDim.new(0, 10)
+
+autoLoadBtn.MouseButton1Click:Connect(function()
+    local saved = loadConfig()
+    if saved then
+        for k, toggleObj in pairs(features) do
+            if saved[k] ~= nil then
+                toggleObj:setState(saved[k])
+            end
+        end
+    end
+end)
+
+-- زر مسح الحفظ
+local removeBtn = Instance.new("TextButton")
+removeBtn.Size = UDim2.new(1, -40, 0, 45)
+removeBtn.Position = UDim2.new(0, 20, 0, 150)
+removeBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+removeBtn.Text = "🗑️ REMOVE AUTO LOAD"
+removeBtn.Font = Enum.Font.GothamBold
+removeBtn.TextSize = 16
+removeBtn.TextColor3 = Color3.new(1,1,1)
+removeBtn.BorderSizePixel = 0
+removeBtn.Parent = settingsPage
+Instance.new("UICorner", removeBtn).CornerRadius = UDim.new(0, 10)
+
+removeBtn.MouseButton1Click:Connect(function()
+    pcall(delfile, CONFIG_FILE)
+end)
+
+-- قابلية السحب
+local dragging, dragStart, frameStart
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        frameStart = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+    end
+end)
+
+-- فتح/إغلاق القائمة
+ToggleIcon.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
+
+-- تحميل تلقائي عند الفتح
+coroutine.wrap(function()
+    local saved = loadConfig()
+    if saved then
+        for k, toggleObj in pairs(features) do
+            if saved[k] ~= nil then
+                toggleObj:setState(saved[k])
+            end
+        end
+    end
+end)()
